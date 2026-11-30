@@ -27,10 +27,10 @@ const selectedWork = ref(null)
 const downloadingWorks = ref(new Set())
 const downloadError = ref(null)
 
-// 文件夹：all 是全部作品，root 是没放进文件夹的，其余是文件夹 ID。
+// 文件夹：root 是作品库首页（上面一排文件夹，下面是没放进文件夹的作品，像电脑桌面），all 是全部作品，其余是文件夹 ID。
 const folders = ref([])
 const rootCount = ref(0)
-const activeFolder = ref('all')
+const activeFolder = ref('root')
 const foldersError = ref('')
 const currentFolder = computed(() => folders.value.find(folder => folder.id === activeFolder.value) || null)
 const allCount = computed(() => rootCount.value + folders.value.reduce((sum, folder) => sum + folder.workCount, 0))
@@ -62,6 +62,12 @@ const filteredWorks = computed(() => {
 })
 const hasMoreWorks = computed(() => worksPage.value + 1 < totalPages.value)
 const selectedWorks = computed(() => works.value.filter(work => selectedIds.value.has(work.id)))
+// 首页上的文件夹图标，搜索时按名字筛。
+const visibleFolders = computed(() => {
+  const query = searchQuery.value.trim().toLocaleLowerCase()
+  return folders.value.filter(folder => !query || folder.name.toLocaleLowerCase().includes(query))
+})
+const showFolderGrid = computed(() => activeFolder.value === 'root' && !selecting.value && visibleFolders.value.length > 0)
 const allVisibleSelected = computed(() => filteredWorks.value.length > 0 && filteredWorks.value.every(work => selectedIds.value.has(work.id)))
 
 function formatDate(value) {
@@ -156,7 +162,7 @@ async function loadFolders() {
     const result = await libraryApi.folders()
     folders.value = result.folders || []
     rootCount.value = result.rootCount || 0
-    if (typeof activeFolder.value === 'number' && !currentFolder.value) selectFolder('all')
+    if (typeof activeFolder.value === 'number' && !currentFolder.value) selectFolder('root')
   } catch (error) {
     foldersError.value = error.message || '文件夹暂时无法读取'
   }
@@ -310,7 +316,7 @@ async function confirmDeleteFolder() {
   try {
     await libraryApi.deleteFolder(folder.id)
     syncLibraryFolder(folder.id, null)
-    activeFolder.value = 'all'
+    activeFolder.value = 'root'
     await Promise.all([loadFolders(), loadWorks(0)])
   } catch (error) {
     actionError.value = error.message || '文件夹删除失败'
@@ -465,8 +471,22 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleModalKeydown))
     </nav>
     <p v-if="foldersError" class="works-error" role="alert">{{ foldersError }} <button type="button" @click="loadFolders">重试</button></p>
 
+    <section v-if="showFolderGrid" class="folder-grid" aria-label="文件夹">
+      <button v-for="folder in visibleFolders" :key="folder.id" type="button" class="folder-tile" :title="folder.name" @click="selectFolder(folder.id)">
+        <svg class="folder-icon" viewBox="0 0 64 52" aria-hidden="true">
+          <path class="folder-icon-back" d="M4 8a4 4 0 0 1 4-4h15.2a4 4 0 0 1 2.9 1.2L30.5 10H56a4 4 0 0 1 4 4v30a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4z" />
+          <path class="folder-icon-front" d="M4 18a4 4 0 0 1 4-4h48a4 4 0 0 1 4 4v26a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4z" />
+        </svg>
+        <span class="folder-tile-name">{{ folder.name }}</span>
+      </button>
+    </section>
+
     <div class="library-meta">
-      <span>{{ currentFolder ? currentFolder.name : activeFolder === 'root' ? '未归类' : '全部作品' }} · 共 {{ placeCount }} 件作品<template v-if="filteredWorks.length !== placeCount">（已载入 {{ filteredWorks.length }} 件）</template></span>
+      <span class="library-place">
+        <template v-if="currentFolder"><button type="button" class="crumb-home" @click="selectFolder('root')">作品库</button><span aria-hidden="true">›</span><span class="crumb-current">{{ currentFolder.name }}</span></template>
+        <template v-else>{{ activeFolder === 'root' ? '其他作品' : '全部作品' }}</template>
+        · 共 {{ placeCount }} 件作品<template v-if="filteredWorks.length !== placeCount">（已载入 {{ filteredWorks.length }} 件）</template>
+      </span>
       <span v-if="!selecting" class="folder-actions">
         <button v-if="currentFolder" type="button" @click="pickIntoFolder(currentFolder)"><ListPlus :size="13" aria-hidden="true" />添加作品</button>
         <button v-if="works.length" type="button" @click="startSelecting()"><SquareCheck :size="13" aria-hidden="true" />批量整理</button>
@@ -527,8 +547,9 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleModalKeydown))
 
     <div v-if="!worksLoading && !worksError && !filteredWorks.length" class="empty-state">
       <ImageIcon :size="22" stroke-width="1.5" />
-      <strong>{{ works.length ? '没有找到匹配的作品' : currentFolder ? '这个文件夹还是空的' : selecting && pickTarget ? '未归类里没有作品了' : '暂无作品' }}</strong>
+      <strong>{{ works.length ? '没有找到匹配的作品' : currentFolder ? '这个文件夹还是空的' : selecting && pickTarget ? '未归类里没有作品了' : activeFolder === 'root' && folders.length ? '没有未归类的作品' : '暂无作品' }}</strong>
       <p v-if="!works.length && currentFolder">可以把作品库里已有的作品放进来。</p>
+      <p v-else-if="!works.length && activeFolder === 'root' && folders.length">作品都放进文件夹了，点上面的文件夹查看。</p>
       <p v-else-if="!works.length">生成的图片和视频点「保存到作品库」后会出现在这里。</p>
       <button v-if="!works.length && currentFolder && rootCount" type="button" class="empty-action" @click="pickIntoFolder(currentFolder)"><ListPlus :size="14" aria-hidden="true" />从未归类里挑选作品</button>
     </div>
@@ -659,6 +680,20 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleModalKeydown))
 .folder-chip:hover { color: var(--ink); }
 .folder-chip.active { border-color: var(--color-accent); color: var(--color-accent-text); font-weight: 600; }
 .folder-new { border-style: dashed; color: var(--color-accent-text); }
+.folder-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 6px; margin: 0 0 18px; padding: 0 0 16px; border-bottom: 1px solid var(--line); }
+.folder-tile { display: grid; justify-items: center; align-content: start; gap: 6px; min-width: 0; padding: 12px 8px 10px; border: 1px solid transparent; border-radius: 6px; color: var(--ink); background: transparent; cursor: pointer; }
+.folder-tile:hover { border-color: var(--line); background: var(--surface); }
+.folder-tile:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+/* 文件夹图标固定用蓝色，像电脑桌面上的文件夹。 */
+.folder-icon { width: 64px; height: 52px; transition: transform .16s ease; }
+.folder-tile:hover .folder-icon { transform: translateY(-2px); }
+.folder-icon-back { fill: #3b82d6; }
+.folder-icon-front { fill: #5aa9ef; }
+.folder-tile-name { display: -webkit-box; max-width: 100%; overflow: hidden; font-size: 12px; line-height: 1.4; text-align: center; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.library-place { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 5px; min-width: 0; }
+.crumb-home { padding: 0; border: 0; color: var(--color-accent-text); background: transparent; font: inherit; cursor: pointer; }
+.crumb-home:hover { text-decoration: underline; }
+.crumb-current { color: var(--ink); }
 .folder-actions { display: inline-flex; gap: 12px; }
 .folder-actions button { display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; color: var(--muted); background: transparent; font: inherit; cursor: pointer; }
 .folder-actions button:hover { color: var(--ink); }
@@ -750,7 +785,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleModalKeydown))
   .detail-footer button { flex: 1; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .work-card, .thumb-overlay { transition: none; }
+  .work-card, .thumb-overlay, .folder-icon { transition: none; }
+  .folder-tile:hover .folder-icon { transform: none; }
   .work-card:hover { transform: none; }
 }
 </style>

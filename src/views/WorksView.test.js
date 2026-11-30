@@ -234,6 +234,7 @@ test('works are filed into folders: create, open, move, remove, rename and delet
     const cards = () => [...nodes(root)].filter(node => node.tag === 'article')
     const folderBar = () => [...nodes(root)].find(node => node.tag === 'nav')
     const meta = () => text([...nodes(root)].find(node => node.props?.class === 'library-meta'))
+    const folderGrid = () => [...nodes(root)].find(node => node.props?.class === 'folder-grid')
     const typeInto = async value => {
       const input = [...nodes(body)].find(node => node.tag === 'input')
       input.props['onUpdate:modelValue'](value)
@@ -246,8 +247,11 @@ test('works are filed into folders: create, open, move, remove, rename and delet
     }
     app.mount(root)
     await settle()
+    // 一打开是作品库首页：还没有文件夹，下面是未归类的作品。
     assert.equal(cards().length, 2)
-    assert.match(meta(), /全部作品 · 共 2 件作品/)
+    assert.match(meta(), /其他作品 · 共 2 件作品/)
+    assert.equal(folderGrid(), undefined, 'no folder icons before any folder exists')
+    assert.ok(calls.includes('GET /api/library/works'))
     assert.doesNotMatch(text(folderBar()), /\d/, 'folder tabs show names only')
 
     // 新建文件夹后直接打开它，是空的。
@@ -269,9 +273,20 @@ test('works are filed into folders: create, open, move, remove, rename and delet
     assert.match(text(imageCard), /七月海报/, 'the card shows where it is filed')
     assert.doesNotMatch(text(folderBar()), /\d/)
 
-    await click(button('七月海报', folderBar()))
+    // 首页像电脑桌面：上面是文件夹图标，下面只剩没放进文件夹的视频。
+    await click(button('未归类', folderBar()))
+    assert.match(text(folderGrid()), /七月海报/)
     assert.equal(cards().length, 1)
-    assert.match(meta(), /七月海报 · 共 1 件作品/, 'the count is shown inside the folder')
+    assert.match(text(cards()[0]), /开业视频/)
+    // 点文件夹图标进去，顶上的「作品库」能回到首页。
+    await click(button('七月海报', folderGrid()))
+    assert.equal(cards().length, 1)
+    assert.match(meta(), /作品库›七月海报 · 共 1 件作品/, 'the count is shown inside the folder')
+    assert.equal(folderGrid(), undefined, 'folder icons only show on the home view')
+    await click(button('作品库', [...nodes(root)].find(node => node.props?.class === 'library-meta')))
+    assert.ok(folderGrid())
+    assert.match(meta(), /其他作品 · 共 1 件作品/)
+    await click(button('七月海报', folderBar()))
 
     // 改名
     await click(button('重命名'))
@@ -296,7 +311,8 @@ test('works are filed into folders: create, open, move, remove, rename and delet
     await click([...nodes(body)].find(node => node.tag === 'button' && text(node).trim() === '删除'))
     assert.deepEqual(folders, [])
     assert.deepEqual(library, [])
-    assert.match(meta(), /全部作品 · 共 0 件作品/)
+    assert.match(meta(), /其他作品 · 共 0 件作品/, 'deleting a folder goes back to the home view')
+    assert.equal(folderGrid(), undefined)
     assert.ok(calls.includes('DELETE /api/library/folders/1'))
   } finally {
     app?.unmount(); await vite.close()
