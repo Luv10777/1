@@ -25,6 +25,10 @@ public class TaskUsageStore {
         WHERE i.tenant_id=:tenant
         """;
 
+    /**
+     * 直播一行对应一场：按「直播中」的分钟计费（见 LiveBilling），数量是已播分钟，含正在播的这一段，暂停不计；
+     * 只列有烟火预占的场次，计费上线前的旧场次和从未开播的草稿不进日志。
+     */
     static final String REPORT = """
         WITH settlements AS (
             SELECT r.id AS reservation_id,
@@ -140,6 +144,17 @@ public class TaskUsageStore {
                    CASE WHEN b.status IN ('SUCCEEDED','FAILED') THEN b.updated_at
                         WHEN t.status IN ('FAILED','CANCELLED') THEN t.finished_at END, NULL::timestamptz
             FROM copy_batches b LEFT JOIN tasks t ON t.id=b.task_id AND t.tenant_id=b.tenant_id WHERE b.tenant_id=:tenant
+            UNION ALL
+            SELECT 'live-'||l.id, l.id, 'LIVE', l.status, l.name, '一方志直播', NULL::text,
+                   CASE l.status WHEN 'ENDED' THEN 'SUCCEEDED' WHEN 'CANCELLED' THEN 'CANCELLED' ELSE 'RUNNING' END,
+                   COALESCE(l.started_at,l.created_at), m.minutes, m.minutes, 0, 0, '分钟', l.billing_reservation_id,
+                   NULL, m.seconds::int, NULL,
+                   CASE WHEN l.status IN ('ENDED','CANCELLED') THEN COALESCE(l.ended_at,l.updated_at) END, NULL::timestamptz
+            FROM live_sessions l
+            CROSS JOIN LATERAL (SELECT a.seconds, CEIL(a.seconds/60.0)::int AS minutes FROM (
+                SELECT l.live_seconds + CASE WHEN l.live_segment_started_at IS NULL THEN 0
+                    ELSE GREATEST(0,FLOOR(EXTRACT(EPOCH FROM (CURRENT_TIMESTAMP-l.live_segment_started_at))))::bigint END AS seconds) a) m
+            WHERE l.tenant_id=:tenant AND l.billing_reservation_id IS NOT NULL
         ), settled_logs AS (
             SELECT s.*, CASE WHEN s.reservation_id IS NULL THEN NULL ELSE COALESCE(b.charged,0) END AS charged,
                    COALESCE(b.held,0) AS held, COALESCE(b.released,0) AS released,

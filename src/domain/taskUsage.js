@@ -3,6 +3,7 @@ import { videoModelLabel } from '../services/videoConversations.js'
 export const taskModules = {
   IMAGE_GENERATION: '图片生成', DIGITAL_HUMAN_VIDEO: '数字人视频生成',
   VIDEO_GENERATION: '视频生成', VIDEO_ANALYSIS: '视频反推', VIDEO_PLAN: '视频方案', IMAGE_INSPIRATION: '图片灵感方案', COPY: '文案创作',
+  LIVE: '实景直播',
 }
 export const taskStatuses = {
   RUNNING: { label: '进行中', tone: 'info' }, SUCCEEDED: { label: '已完成', tone: 'success' },
@@ -13,7 +14,7 @@ export const taskStatuses = {
 }
 export const taskStatus = status => taskStatuses[status] || { label: status, tone: 'muted' }
 export const taskModel = (model, module) => ({
-  IMAGE_GENERATION: '一方志Image', VIDEO_ANALYSIS: '一方志反推', VIDEO_PLAN: '一方志提示词', IMAGE_INSPIRATION: '一方志提示词', COPY: '一方志文案',
+  IMAGE_GENERATION: '一方志Image', VIDEO_ANALYSIS: '一方志反推', VIDEO_PLAN: '一方志提示词', IMAGE_INSPIRATION: '一方志提示词', COPY: '一方志文案', LIVE: '一方志直播',
 }[module]) || (model ? model.split(', ').map(name => {
   const alias = name.replace(/[-.]/g, '_').toUpperCase()
   const label = videoModelLabel(alias)
@@ -23,6 +24,7 @@ export const taskWorkflow = task => task.module === 'IMAGE_GENERATION'
   ? ({ POSTER: '灵感绘图', PRODUCT_SET: '产品套图' }[task.workflow] || '图片创作')
   : ['VIDEO_PLAN', 'IMAGE_INSPIRATION'].includes(task.module) ? (task.workflow === 'REGENERATE' ? '换一批方案' : '生成 3 个方案')
   : task.module === 'COPY' ? (task.workflow === 'REGENERATE' ? '换一批文案' : '写 3 条文案')
+  : task.module === 'LIVE' ? ({ LIVE: '直播中 · 按分钟计费', PAUSED: '已暂停 · 暂停不计费' }[task.workflow] || '按直播分钟结算')
   : [task.resolution, task.durationSeconds ? `${task.durationSeconds} 秒` : ''].filter(Boolean).join(' · ')
 export function taskElapsed(task) {
   const preview = task.previewElapsedMillis != null
@@ -60,5 +62,6 @@ export function taskResultLink(task) {
     path: task.workflow === 'PRODUCT_SET' ? '/image/create/product-set' : '/image/create/poster', query: { creation: task.taskId },
   }
   if (task.module === 'VIDEO_ANALYSIS') return { path: '/video/analyze', query: { history: task.taskId } }
+  if (task.module === 'LIVE') return { path: '/digital-human' }
   return null
 }

@@ -33,6 +33,12 @@ test('creative models have the same public names across all task outcomes', () =
   assert.equal(taskModel('seedance-2.0-fast', 'VIDEO_GENERATION'), 'Seedance 2.0 Fast')
   assert.equal(taskModules.VIDEO_PLAN, '视频方案')
   assert.equal(taskWorkflow({ module: 'VIDEO_PLAN', workflow: 'REGENERATE' }), '换一批方案')
+  assert.equal(taskModules.LIVE, '实景直播')
+  assert.equal(taskModel(null, 'LIVE'), '一方志直播')
+  assert.equal(taskWorkflow({ module: 'LIVE', workflow: 'LIVE' }), '直播中 · 按分钟计费')
+  assert.equal(taskWorkflow({ module: 'LIVE', workflow: 'PAUSED' }), '已暂停 · 暂停不计费')
+  assert.equal(taskWorkflow({ module: 'LIVE', workflow: 'ENDED', durationSeconds: 3600 }), '按直播分钟结算')
+  assert.deepEqual(taskResultLink({ module: 'LIVE', taskId: 3 }), { path: '/digital-human' })
 })
 
 test('elapsed time distinguishes active tasks from completed tasks and missing history', () => {

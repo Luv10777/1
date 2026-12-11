@@ -20,6 +20,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
+import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -359,6 +360,38 @@ class TaskUsageIntegrationTest {
         assertThat(owner.queryForObject("SELECT count(*) FROM billing_ledger",Long.class)).isEqualTo(before);
     }
 
+    @Test void liveSessionsReportOnAirMinutesAndTheirReservationSettlement() {
+        long store=owner.queryForObject("INSERT INTO stores(tenant_id,name,created_by) VALUES (?,'Live store',?) RETURNING id",Long.class,tenant,user);
+        String endedReservation=TenantContext.runAs(tenant,()->billing.reserve("live:test-ended","LIVE",35,"Live hold"));
+        long ended=live(store,"Ended show","ENDED",605,null,endedReservation);
+        capture(endedReservation,7,"live-capture:test");
+        TenantContext.runAs(tenant,()->{ billing.release(endedReservation,"live-release:test","Live refund"); return null; });
+        String runningReservation=TenantContext.runAs(tenant,()->billing.reserve("live:test-running","LIVE",35,"Live hold"));
+        long running=live(store,"Running show","LIVE",125,"PT61S",runningReservation);
+        live(store,"Never aired","DRAFT",0,null,null);
+
+        var report=logs(null,null,"LIVE",null,null,0,20);
+        assertThat(report.records().items()).extracting(TaskUsageDtos.Log::id).containsExactlyInAnyOrder("live-"+ended,"live-"+running);
+        assertThat(report.summary().chargedCredits()).isEqualTo(7);
+        assertThat(report.summary().releasedCredits()).isEqualTo(28);
+        assertThat(report.summary().heldCredits()).isEqualTo(35);
+        assertThat(report.records().items()).filteredOn(r->r.id().equals("live-"+ended)).singleElement().satisfies(r->{
+            assertThat(r.module()).isEqualTo("LIVE"); assertThat(r.model()).isEqualTo("一方志直播");
+            assertThat(r.status()).isEqualTo("SUCCEEDED"); assertThat(r.unit()).isEqualTo("分钟");
+            assertThat(r.quantity()).isEqualTo(11); assertThat(r.succeeded()).isEqualTo(11); assertThat(r.pending()).isZero();
+            assertThat(r.durationSeconds()).isEqualTo(605); assertThat(r.chargedCredits()).isEqualTo(7);
+            assertThat(r.billingWallet()).isEqualTo(BillingDtos.GenerationWallet.PERSONAL);
+        });
+        assertThat(report.records().items()).filteredOn(r->r.id().equals("live-"+running)).singleElement().satisfies(r->{
+            assertThat(r.status()).isEqualTo("RUNNING"); assertThat(r.workflow()).isEqualTo("LIVE");
+            assertThat(r.quantity()).isEqualTo(4); assertThat(r.chargedCredits()).isZero(); assertThat(r.heldCredits()).isEqualTo(35);
+        });
+        assertThat(logs(null,null,null,"一方志直播",null,0,20).records().total()).isEqualTo(2);
+        var detail=TenantContext.runAs(tenant,()->usage.detail("live-"+ended));
+        assertThat(detail.items()).isEmpty();
+        assertThat(detail.events()).extracting(TaskUsageDtos.Event::type).containsExactly("RESERVE","CAPTURE","RELEASE");
+    }
+
     private TaskUsageDtos.Logs logs(Instant from,Instant until,String module,String model,String status,int page,int size) {
         return TenantContext.runAs(tenant,()->usage.logs(new TaskUsageDtos.Filter(from,until,module,model,status,page,size)));
     }
@@ -387,6 +420,15 @@ class TaskUsageIntegrationTest {
             Long.class,tenantId,key,"b".repeat(64),request,status,reservation);
     }
 
+    private long live(long store,String name,String status,long liveSeconds,String onAirFor,String reservation) {
+        var now=Instant.now();
+        Timestamp started=reservation==null?null:Timestamp.from(now.minusSeconds(3600));
+        Timestamp endedAt="ENDED".equals(status)?Timestamp.from(now):null;
+        Timestamp segment=onAirFor==null?null:Timestamp.from(now.minus(java.time.Duration.parse(onAirFor)));
+        return owner.queryForObject("INSERT INTO live_sessions(tenant_id,store_id,name,status,started_at,ended_at,live_seconds,"
+            +"live_segment_started_at,billing_reservation_id,billed_hours) VALUES (?,?,?,?,?,?,?,?,?,?) RETURNING id",
+            Long.class,tenant,store,name,status,started,endedAt,liveSeconds,segment,reservation,reservation==null?0:1);
+    }
     private long plan(long tenantId,String status,String reservation) {
         return owner.queryForObject("INSERT INTO video_plans(tenant_id,request_key,status,billing_reservation_id,idea) "
             +"VALUES (?,?,?,?, 'Test video plan') RETURNING id",Long.class,tenantId,UUID.randomUUID().toString(),status,reservation);

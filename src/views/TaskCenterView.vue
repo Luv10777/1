@@ -125,7 +125,7 @@ const filterStatuses = Object.entries(taskStatuses).filter(([id]) => !['INTERRUP
       </div>
       <footer v-if="result?.records.total" class="usage-pagination"><p>共 {{ number(result.records.total) }} 条 · 每页 {{ result.records.size }} 条</p><nav aria-label="任务日志分页"><button class="usage-page-button" type="button" :disabled="loading || result.records.page === 0" aria-label="上一页" @click="load(result.records.page - 1)"><ChevronLeft :size="16" /></button><span>第 {{ result.records.page + 1 }} / {{ result.records.totalPages }} 页</span><button class="usage-page-button" type="button" :disabled="loading || result.records.page + 1 >= result.records.totalPages" aria-label="下一页" @click="load(result.records.page + 1)"><ChevronRight :size="16" /></button></nav></footer>
     </section>
-    <p class="usage-footnote">烟火消耗以实际扣费流水为准；失败或取消后未消耗的预占会退回。单张消耗见明细，沿用的原图不重复计费。时间均为北京时间。</p>
+    <p class="usage-footnote">烟火消耗以实际扣费流水为准；失败或取消后未消耗的预占会退回。单张消耗见明细，沿用的原图不重复计费。直播按直播中的分钟结算，暂停不计费。时间均为北京时间。</p>
     </template>
     <section v-else class="usage-log usage-topups" aria-labelledby="topup-log-title" :aria-busy="topupLoading">
       <header class="usage-log-heading"><h2 id="topup-log-title">充值记录</h2><p>仅列出支付平台确认到账的充值。</p></header>

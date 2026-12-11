@@ -230,7 +230,7 @@ public class BillingLedgerReport {
                 SELECT l.id, l.actor_user_id, l.type, COALESCE(r.capability, l.generation_capability), l.description,
                        l.gift_delta + l.purchased_delta, l.held_delta, l.available_after, l.created_at,
                        COALESCE(u.model,CASE COALESCE(r.capability, l.generation_capability) WHEN 'IMAGE' THEN '一方志Image'
-                           WHEN 'VIDEO_ANALYSIS' THEN '一方志反推' WHEN 'VIDEO_PLAN' THEN '一方志提示词' WHEN 'IMAGE_INSPIRATION' THEN '一方志提示词' WHEN 'COPY' THEN '一方志文案' END),
+                           WHEN 'VIDEO_ANALYSIS' THEN '一方志反推' WHEN 'VIDEO_PLAN' THEN '一方志提示词' WHEN 'IMAGE_INSPIRATION' THEN '一方志提示词' WHEN 'COPY' THEN '一方志文案' WHEN 'LIVE' THEN '一方志直播' END),
                        u.elapsed_millis, u.status, u.preview_elapsed_millis,
                        CASE WHEN r.payer_tenant_id IS NOT NULL OR l.generation_capability IS NOT NULL
                                   OR starts_with(l.event_key, 'partner-account-out:') THEN 'TEAM'

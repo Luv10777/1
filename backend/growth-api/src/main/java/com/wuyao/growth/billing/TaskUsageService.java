@@ -20,7 +20,7 @@ import java.util.Set;
 @RequiredArgsConstructor
 public class TaskUsageService {
     private final TaskUsageStore store;
-    private static final Set<String> MODULES=Set.of("IMAGE_GENERATION","VIDEO_GENERATION","DIGITAL_HUMAN_VIDEO","VIDEO_ANALYSIS","VIDEO_PLAN","IMAGE_INSPIRATION","COPY");
+    private static final Set<String> MODULES=Set.of("IMAGE_GENERATION","VIDEO_GENERATION","DIGITAL_HUMAN_VIDEO","VIDEO_ANALYSIS","VIDEO_PLAN","IMAGE_INSPIRATION","COPY","LIVE");
     private static final Set<String> STATUSES=Set.of("RUNNING","SUCCEEDED","PARTIAL","FAILED","CANCELLED","NEEDS_INPUT","UPSTREAM_UNKNOWN");
 
     @Transactional(readOnly=true, isolation=Isolation.REPEATABLE_READ)
@@ -58,7 +58,7 @@ public class TaskUsageService {
 
     @Transactional(readOnly=true, isolation=Isolation.REPEATABLE_READ)
     public TaskUsageDtos.Detail detail(String id) {
-        if(!id.matches("(image|video|analysis|plan|inspiration|copy)-[1-9][0-9]{0,18}")) throw bad("任务标识无效");
+        if(!id.matches("(image|video|analysis|plan|inspiration|copy|live)-[1-9][0-9]{0,18}")) throw bad("任务标识无效");
         long tenant=TenantContext.require();
         var rows=store.report("SELECT *","WHERE id=:id",java.util.Map.of("tenant",tenant,"id",id));
         if(rows.isEmpty()) throw BizException.of(ErrorCode.NOT_FOUND,"任务记录不存在");
