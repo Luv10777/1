@@ -35,16 +35,30 @@ public final class VideoDtos {
             @Pattern(regexp = "[a-z_]{1,40}") String sceneKey,
             // 提示词来自已采纳的方案时带上方案批次编号：方案已参考过场景，生成时不再附加场景参考。
             @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
-            @Positive Long planId) {
+            @Positive Long planId,
+            // 画面文字：false 表示成片不要字幕、标题、贴纸等后期叠加文字；空值即允许，旧请求的幂等哈希不变。
+            @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+            Boolean screenText) {
         public Create {
             referenceVideoAssetIds = referenceVideoAssetIds == null ? List.of() : referenceVideoAssetIds;
             referenceAudioAssetIds = referenceAudioAssetIds == null ? List.of() : referenceAudioAssetIds;
+            // 只记「关闭」；显式传 true 和不传是同一个请求。
+            screenText = Boolean.FALSE.equals(screenText) ? Boolean.FALSE : null;
         }
+        public Create(String requestKey, String prompt, List<Long> references, Long videoReference,
+                      String model, String ratio, int seconds, String resolution, String quoteId, String sourceModule,
+                      List<Long> videoReferences, List<Long> audioReferences, String sceneKey, Long planId) {
+            this(requestKey, prompt, references, videoReference, model, ratio, seconds, resolution, quoteId, sourceModule,
+                    videoReferences, audioReferences, sceneKey, planId, null);
+        }
+
+        /** 商家关掉了画面文字。 */
+        public boolean textFree() { return Boolean.FALSE.equals(screenText); }
         public Create(String requestKey, String prompt, List<Long> references, Long videoReference,
                       String model, String ratio, int seconds, String resolution, String quoteId, String sourceModule,
                       List<Long> videoReferences, List<Long> audioReferences) {
             this(requestKey, prompt, references, videoReference, model, ratio, seconds, resolution, quoteId, sourceModule,
-                    videoReferences, audioReferences, null, null);
+                    videoReferences, audioReferences, null, null, null);
         }
         public Create(String requestKey, String prompt, List<Long> references, Long videoReference,
                       String model, String ratio, int seconds, String resolution, String quoteId, String sourceModule) {
@@ -129,5 +143,6 @@ public final class VideoDtos {
             List<Reference> referenceAudios,
             String sceneKey,
              Long planId,
-             com.wuyao.growth.billing.BillingDtos.GenerationWallet billingWallet) {}
+             com.wuyao.growth.billing.BillingDtos.GenerationWallet billingWallet,
+             boolean screenText) {}
 }

@@ -17,6 +17,15 @@ class VideoPlanConstraintsTest {
         assertThat(VideoPlanConstraints.explicitDuration("每镜3秒，成片时长20秒")).isEqualTo(20);
     }
 
+    @Test void onlyTheOffScreenTextChoiceBecomesAConstraint() {
+        var off = new VideoPlanDtos.Create("text-test", List.of(), false, null, "新品上市", null, null, 10, 30, "9:16", null, null, false);
+        assertThat(VideoPlanConstraints.resolve(off)).containsEntry("screenText", false);
+        var on = new VideoPlanDtos.Create("text-test", List.of(), false, null, "新品上市", null, null, 10, 30, "9:16", null, null, true);
+        assertThat(VideoPlanConstraints.resolve(on)).doesNotContainKey("screenText");
+        assertThat(VideoPlanOutput.prompt(0, false, null, "新品上市", List.of(), "event", true))
+                .contains(VideoPlanOutput.TEXT_FREE_BRIEF).doesNotContain("台词、字幕和画面");
+    }
+
     @Test void unsupportedDurationIsRejectedBeforeCreatingAPlan() {
         var request = new VideoPlanDtos.Create("duration-test", List.of(), false, null, "20s推广视频",
                 null, null, 10, 15, "auto", null);

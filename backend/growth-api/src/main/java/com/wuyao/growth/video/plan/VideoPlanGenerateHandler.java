@@ -42,10 +42,11 @@ public class VideoPlanGenerateHandler implements TaskHandler {
                 byte[] bytes = storage.read(assets.imageReference(assetId).storageKey(), 20 * 1024 * 1024);
                 images.add("data:image/jpeg;base64," + Base64.getEncoder().encodeToString(jpeg(bytes)));
             }
-            String prompt = VideoPlanOutput.prompt(images.size(), plan.isReferenceVideo(), plan.getStyle(), plan.getIdea(),
-                    service.previousPlans(plan.getPreviousPlanId()), plan.getSceneKey());
             @SuppressWarnings("unchecked")
             var constraints = (Map<String, Object>) task.getPayload().getOrDefault("constraints", Map.of());
+            boolean textFree = Boolean.FALSE.equals(constraints.get("screenText"));
+            String prompt = VideoPlanOutput.prompt(images.size(), plan.isReferenceVideo(), plan.getStyle(), plan.getIdea(),
+                    service.previousPlans(plan.getPreviousPlanId()), plan.getSceneKey(), textFree);
             Integer seconds = constraints.get("durationSeconds") instanceof Number n ? n.intValue() : VideoPlanConstraints.explicitDuration(plan.getIdea());
             int maxSeconds = constraints.get("maxDurationSeconds") instanceof Number n ? n.intValue() : 30;
             String ratio = constraints.get("ratio") instanceof String s ? s : null;
@@ -81,7 +82,7 @@ public class VideoPlanGenerateHandler implements TaskHandler {
             }
             var reviewed = invoke(task, id, "review", VideoPlanScript.REVIEW_SYSTEM,
                     prompt + "\n原始事实与创意：\n" + VideoPlanScript.data(concept) + "\n待审草稿：\n" + VideoPlanScript.data(stages.get("draft")), images, 12000);
-            var result = VideoPlanScript.compile(reviewed, concept, images.size(), seconds, maxSeconds, ratio);
+            var result = VideoPlanScript.compile(reviewed, concept, images.size(), seconds, maxSeconds, ratio, textFree);
             if (constraints.get("sourceBrief") instanceof String brief) result.forEach(p -> p.put("sourceBrief", brief));
             if (!answer.isBlank()) result.forEach(p -> p.put("clarificationAnswer", answer));
             return Map.of("status", service.completed(id, task, result) ? "SUCCEEDED" : "STALE");

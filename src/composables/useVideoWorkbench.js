@@ -7,6 +7,7 @@ import { getVideoQuote, submitVideoQuote, uploadVideoReference } from '../servic
 import { auth } from '../stores/auth'
 import { remapMentions, validateMentions, validateVideoMaterials, videoMaterialLimits } from '../domain/videoMaterials'
 import { FREE_SCENE, fetchVideoScenes, findVideoScene, videoSceneFields } from '../services/videoScenes'
+import { rememberScreenText, rememberedScreenText, videoScreenTextFields } from '../services/videoScreenText'
 
 // 不再提供「自适应」：模型按参考图自己猜比例，常常和商家要发的平台对不上；改成默认不选，生成前引导选择。
 export const videoRatioOptions = [
@@ -39,6 +40,8 @@ export function useVideoWorkbench({ onQuote, onQuoteClose, onSubmitted } = {}) {
   const sceneKey = ref(FREE_SCENE)
   // 提示词来自已采纳方案时记下那批方案，生成时服务端就不再附加场景参考。
   const planId = ref(null)
+  // 画面文字：关掉后成片不要字幕、标题等后期文字。新开的创作沿用这个账号上次的选择。
+  const screenText = ref(rememberedScreenText(auth.user?.id))
   const referenceMaterials = { image: referenceImages, video: referenceVideos, audio: referenceAudios }
   const capabilities = ref([])
   const conversations = ref([])
@@ -71,10 +74,11 @@ export function useVideoWorkbench({ onQuote, onQuoteClose, onSubmitted } = {}) {
   const outputUrl = computed(() => workflow.value?.outputUrl || '')
   const stageLabel = computed(() => videoStageLabel(activeConversation.value))
   const currentScene = computed(() => findVideoScene(scenes.value, sceneKey.value))
-  const readForm = () => snapshotVideoForm({ prompt: prompt.value, format: format.value, duration: duration.value, resolution: resolution.value, selectedModel: selectedModel.value, referenceImages: referenceImages.value, referenceVideos: referenceVideos.value, referenceAudios: referenceAudios.value, sceneKey: sceneKey.value, planId: planId.value })
+  const readForm = () => snapshotVideoForm({ prompt: prompt.value, format: format.value, duration: duration.value, resolution: resolution.value, selectedModel: selectedModel.value, referenceImages: referenceImages.value, referenceVideos: referenceVideos.value, referenceAudios: referenceAudios.value, sceneKey: sceneKey.value, planId: planId.value, screenText: screenText.value })
   const applyForm = form => {
     sceneKey.value = form.sceneKey || FREE_SCENE
     planId.value = form.planId ?? null
+    screenText.value = form.screenText !== false
     prompt.value = form.prompt
     format.value = videoRatioOptions.some(option => option.value === form.format) ? form.format : ''
     duration.value = form.duration
@@ -117,6 +121,7 @@ export function useVideoWorkbench({ onQuote, onQuoteClose, onSubmitted } = {}) {
       referenceAudios: [],
       sceneKey: FREE_SCENE,
       planId: null,
+      screenText: rememberedScreenText(auth.user?.id),
       workflow: null,
       submitting: false,
       notice: '',
@@ -229,6 +234,11 @@ export function useVideoWorkbench({ onQuote, onQuoteClose, onSubmitted } = {}) {
     }
     if (trimmed) activeConversation.value.notice = `已按 ${currentCapability.value.label} 的素材上限保留已选内容。`
   }
+  /** 商家在界面上切换画面文字；记下来，之后新开的创作默认用这个选择。 */
+  const chooseScreenText = (value) => {
+    screenText.value = value !== false
+    rememberScreenText(auth.user?.id, screenText.value)
+  }
   const selectModel = (model) => { selectedModel.value = model; clampSettings(); enforceMaterialLimits() }
 
   const previewUrl = file => { const url = URL.createObjectURL(file); objectUrls.add(url); return url }
@@ -314,6 +324,7 @@ export function useVideoWorkbench({ onQuote, onQuoteClose, onSubmitted } = {}) {
         durationSeconds: item.duration,
         resolution: item.resolution,
         ...videoSceneFields(item),
+        ...videoScreenTextFields(item),
       }
       const signature = JSON.stringify(payload)
       if (item.payloadSignature !== signature) { item.requestKey = `video-${crypto.randomUUID()}`; item.payloadSignature = signature }
@@ -387,6 +398,8 @@ export function useVideoWorkbench({ onQuote, onQuoteClose, onSubmitted } = {}) {
     // 方案没定比例时保留你已经选的。
     if (form.format) format.value = form.format
     duration.value = form.duration
+    // 按「无画面文字」出的方案，生成时也要关掉画面文字；其余方案保留当前选择（关着时服务端会去掉剧本里的字幕）。
+    if (form.textFree) screenText.value = false
     saveActiveConversation()
     activeConversation.value.error = false
     activeConversation.value.notice = form.shortened
@@ -404,11 +417,11 @@ export function useVideoWorkbench({ onQuote, onQuoteClose, onSubmitted } = {}) {
   watch(prompt, value => { if (!value.trim()) planId.value = null })
 
   return {
-    prompt, format, duration, resolution, selectedModel, referenceImages, referenceVideos, referenceAudios, scenes, sceneKey, planId,
+    prompt, format, duration, resolution, selectedModel, referenceImages, referenceVideos, referenceAudios, scenes, sceneKey, planId, screenText,
     capabilities, fallbackCapabilities, conversations, activeConversationId, historyLoading, historyError, historyPage, historyHasMore,
     quoted, quoteError, quoteBusy, generationWallet, walletBalance, currentCapability, durationMax, availableResolutions, materialLimits, materialLimitLabel,
     activeConversation, workflow, isGenerating, notice, outputUrl, stageLabel, currentScene, historyRunning,
-    conversationStatus, statusTone, selectConversation, startNewConversation, openWorkflow, loadHistory, selectModel,
+    conversationStatus, statusTone, selectConversation, startNewConversation, openWorkflow, loadHistory, selectModel, chooseScreenText,
     addMaterialFiles, handleMaterialChange, handleMaterialDrop, removeMaterial, uploadAsset,
     generate, closeQuote, confirmQuote, retryVideo, cancelVideo, applyPlan,
   }

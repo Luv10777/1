@@ -51,5 +51,7 @@ export function videoPlanForm(plan, { maxDuration = 30, ratios = [], idea = '', 
     format: ratios.includes(plan.ratio) ? plan.ratio : '',
     duration,
     shortened: false,
+    // 这批方案是按「无画面文字」出的：剧本里没有字幕，生成时也要关掉画面文字。
+    textFree: plan.screenText === false,
   }
 }

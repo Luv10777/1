@@ -118,8 +118,9 @@ test('video plans validate inputs, poll, preserve the goal on apply and keep the
     panel.timers.shift()(); await generating; await panel.settle()
     assert.match(panel.text(panel.root), /A晨光.*B窗边.*C静物/)
     panel.button('用这个').props.onClick(); await panel.settle()
-    assert.deepEqual(panel.applied[0], [{ prompt: '原始需求（保留未修改的要求，下面最后一句需求为最新要求）：\n新品上新\n晨光中的商品展示', format: '9:16', duration: 12, shortened: false }, 'A', null, 7])
+    assert.deepEqual(panel.applied[0], [{ prompt: '原始需求（保留未修改的要求，下面最后一句需求为最新要求）：\n新品上新\n晨光中的商品展示', format: '9:16', duration: 12, shortened: false, textFree: false }, 'A', null, 7])
     assert.equal('sceneKey' in panel.requests[0], false)
+    assert.equal('screenText' in panel.requests[0], false, 'screen text stays allowed by default')
     assert.match(panel.text(panel.root), /已填入描述框/)
     panel.videoPlanApi.get = async () => ({ id: 8, status: 'FAILED', errorMessage: '校验失败，烟火已退回' })
     const regenerating = panel.button('换一批').props.onClick()
@@ -228,6 +229,15 @@ test('twenty second campaign requirements reach the planner and unsupported mode
     assert.equal(panel.requests[0].sourceBrief, '用参考人物口播宣传')
     panel.timers.shift()(); await running
   } finally { await panel.close() }
+  const textFree = await mountPanel(undefined, { maxDuration: 30, duration: 10, ratio: '9:16', screenText: false })
+  try {
+    assert.match(textFree.text(textFree.root), /已关闭画面文字/)
+    textFree.idea('新品上新'); await textFree.settle()
+    textFree.videoPlanApi.get = async () => ({ id: 7, status: 'FAILED' })
+    const running = textFree.button('生成剧本').props.onClick(); await textFree.settle()
+    assert.equal(textFree.requests[0].screenText, false)
+    textFree.timers.shift()(); await running
+  } finally { await textFree.close() }
   const short = await mountPanel(undefined, { maxDuration: 15 })
   try {
     short.idea(idea); await short.button('生成剧本').props.onClick(); await short.settle()

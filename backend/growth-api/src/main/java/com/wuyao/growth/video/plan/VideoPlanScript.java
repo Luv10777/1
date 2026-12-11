@@ -109,6 +109,11 @@ final class VideoPlanScript {
     }
 
     static List<Map<String, Object>> compile(Map<String, Object> output, Map<String, Object> concept, int images, Integer seconds, int maxSeconds, String ratio) {
+        return compile(output, concept, images, seconds, maxSeconds, ratio, false);
+    }
+
+    /** textFree：商家关掉了画面文字，模型仍写了字幕也一律清空，不进最终提示词。 */
+    static List<Map<String, Object>> compile(Map<String, Object> output, Map<String, Object> concept, int images, Integer seconds, int maxSeconds, String ratio, boolean textFree) {
         var reviews = list(output.get("reviews"), 3, 3);
         var plans = new ArrayList<Map<String, Object>>();
         var facts = strings(object(concept.get("brief")).get("facts"), 20, 180);
@@ -145,7 +150,7 @@ final class VideoPlanScript {
                 String spoken = dialogue.replaceAll("(?m)(^|[；\\n])[^：:]{1,12}[：:]", "").replaceAll("[^\\p{L}\\p{N}]", "");
                 if (spoken.length() > Math.ceil((end - start) * 6 + 6))
                     throw invalid("剧本台词超过镜头可用时长，烟火已退回，请重试");
-                s.put("dialogue", dialogue); s.put("caption", text(shot.get("caption"), 180, false));
+                s.put("dialogue", dialogue); s.put("caption", textFree ? "" : text(shot.get("caption"), 180, false));
                 s.put("sound", text(shot.get("sound"), 100, false)); s.put("transition", text(shot.get("transition"), 80, false));
                 var indexes = new ArrayList<Integer>();
                 for (Object index : listOrEmpty(shot.get("images"))) {
@@ -169,6 +174,7 @@ final class VideoPlanScript {
                     + "\n" + String.join("\n", shots.stream().map(s -> number((double)s.get("start")) + "–" + number((double)s.get("end")) + "秒：" + s.get("description")
                             + (((List<?>)s.get("images")).isEmpty() ? "" : "（" + String.join("、", ((List<?>) s.get("images")).stream().map(index -> "@图片" + index).toList()) + "）")).toList());
             plan.put("prompt", text(prompt, 4000, true)); plan.put("negativePrompt", "");
+            if (textFree) plan.put("screenText", false);
             if (!offerNumbers(String.join("；", facts)).containsAll(offerNumbers(prompt)))
                 throw invalid("剧本出现了未经确认的活动金额或期限，烟火已退回，请重试");
             plans.add(plan);

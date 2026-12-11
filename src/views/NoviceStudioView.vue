@@ -3,7 +3,7 @@ import VideoMentionInput from '../components/VideoMentionInput.vue'
 import { billingWalletLabel } from '../domain/billing'
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
-import { ArrowUp, AudioLines, Check, Download, Film, ImagePlus, Minus, Paperclip, Plus, RefreshCw, SlidersHorizontal, Sparkles, X } from 'lucide-vue-next'
+import { ArrowUp, AudioLines, Captions, CaptionsOff, Check, Download, Film, ImagePlus, Minus, Paperclip, Plus, RefreshCw, SlidersHorizontal, Sparkles, X } from 'lucide-vue-next'
 import YanhuoIcon from '../components/YanhuoIcon.vue'
 import GenerationWalletPicker from '../components/GenerationWalletPicker.vue'
 import BalanceShortageDialog from '../components/BalanceShortageDialog.vue'
@@ -17,6 +17,7 @@ import { IMAGE_QUALITIES, IMAGE_RATIOS, IMAGE_STATUS, imageDimensions, imageStat
 import { POSTER_STYLES, SEASONAL_PREFIX, upcomingMoment } from '../domain/posterStyles'
 import { FREE_SCENE, videoSceneCover, videoSceneName } from '../services/videoScenes'
 import { isVideoInProgress, videoModelLabel } from '../services/videoConversations'
+import { videoScreenTextLabel } from '../services/videoScreenText'
 import { billing, dateTime, number } from '../stores/billing'
 import { NOVICE_RECENTS_CHANGED } from '../stores/uiMode'
 import { auth } from '../stores/auth'
@@ -90,6 +91,7 @@ const vplan = reactive(useVideoPlan(reactive({
   locked: computed(() => video.isGenerating || Boolean(video.activeConversation?.loading)),
   scene: computed(() => video.sceneKey),
   scenes: computed(() => video.scenes),
+  screenText: computed(() => video.screenText),
 }), (event, ...args) => {
   if (event === 'apply') video.applyPlan(...args)
   else if (event === 'scene') video.sceneKey = args[0]
@@ -407,6 +409,7 @@ function videoTags(item) {
     ratio,
     `${item.workflow?.durationSeconds || item.duration} 秒`,
     item.workflow?.resolution || item.resolution,
+    videoScreenTextLabel(item.workflow ? item.workflow.screenText : item.screenText),
   ].filter(Boolean)
 }
 </script>
@@ -666,6 +669,7 @@ function videoTags(item) {
                 <button v-if="video.currentScene" type="button" class="ns-tool" :class="{ open: panel === 'scene' }" :aria-expanded="panel === 'scene'" @click="togglePanel('scene')"><img v-if="videoSceneCover(video.sceneKey)" :src="videoSceneCover(video.sceneKey)" alt="" />{{ video.currentScene.name }}</button>
                 <button v-if="ideaMode" type="button" class="ns-tool" :class="{ open: panel === 'planStyle' }" :aria-expanded="panel === 'planStyle'" @click="togglePanel('planStyle')"><Sparkles :size="15" aria-hidden="true" />{{ vplan.styleText || '风格不限' }}</button>
                 <button v-else type="button" class="ns-tool" :class="{ open: panel === 'output', 'needs-pick': !video.format }" :aria-expanded="panel === 'output'" @click="togglePanel('output')"><SlidersHorizontal :size="15" aria-hidden="true" /><template v-if="video.format">{{ video.currentCapability.label }} · {{ video.format }} · {{ video.duration }} 秒 · {{ video.resolution }}</template><template v-else>选择画面比例</template></button>
+                <button type="button" class="ns-tool" :class="{ open: !video.screenText }" :aria-pressed="!video.screenText" :title="video.screenText ? '点一下改为成片不加字幕、标题等文字' : '成片不加字幕、标题等文字，台词只用声音表达；点一下恢复'" :disabled="video.isGenerating" @click="video.chooseScreenText(!video.screenText)"><CaptionsOff v-if="!video.screenText" :size="15" aria-hidden="true" /><Captions v-else :size="15" aria-hidden="true" />{{ video.screenText ? '画面文字按需' : '不要画面文字' }}</button>
               </template>
             </div>
           </Transition>

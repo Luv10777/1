@@ -36,6 +36,7 @@ final class VideoPlanConstraints {
         if (request.ratio() != null && !"auto".equals(request.ratio())) settings.put("ratio", request.ratio());
         if (request.sourceBrief() != null && !request.sourceBrief().isBlank()) settings.put("sourceBrief", request.sourceBrief().strip());
         if (request.clarificationAnswer() != null && !request.clarificationAnswer().isBlank()) settings.put("clarificationAnswer", request.clarificationAnswer().strip());
+        if (Boolean.FALSE.equals(request.screenText())) settings.put("screenText", false);
         return settings;
     }
 }

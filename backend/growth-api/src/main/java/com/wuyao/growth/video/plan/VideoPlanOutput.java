@@ -42,10 +42,19 @@ final class VideoPlanOutput {
             plans 必须正好 3 个。images 填这一镜用到的参考图序号，没用到就填 []。
             """;
 
+    /** 商家关掉画面文字时给编剧模型的限制；它覆盖系统提示里「按需安排字幕」的说法。 */
+    static final String TEXT_FREE_BRIEF = "画面文字：商家明确关掉了画面文字。这是商家的画面限制，三个剧本和审稿都必须遵守："
+            + "成片不出现字幕、标题、标语、价格贴纸等后期叠加文字，价格、期限、地址等信息改由台词、旁白和画面里的实物交代；"
+            + "每镜 caption 一律填空字符串。商品包装、招牌上原本就有的文字照常出现。";
+
     static String prompt(int imageCount, boolean hasVideo, String style, String idea, List<Map<String, Object>> previous, String sceneKey) {
+        return prompt(imageCount, hasVideo, style, idea, previous, sceneKey, false);
+    }
+
+    static String prompt(int imageCount, boolean hasVideo, String style, String idea, List<Map<String, Object>> previous, String sceneKey, boolean textFree) {
         var text = new StringBuilder("商家上传了 ").append(imageCount).append(" 张参考图（按顺序附在后面）");
         if (hasVideo) text.append("，另有一段参考视频；本次出方案不读取视频内容，不猜测它的运镜节奏，最终生成时才会使用参考视频");
-        var scene = VideoScenes.planBrief(sceneKey);
+        var scene = VideoScenes.planBrief(sceneKey, textFree);
         text.append("。\n风格：").append(blank(style) ? "未指定，按素材判断" : style.strip());
         if (scene.isPresent() && !blank(style)) text.append("（风格只管语气、节奏和画面质感，不改变商家明确的内容目标）");
         scene.ifPresent(brief -> text.append("\n").append(brief));
@@ -54,6 +63,7 @@ final class VideoPlanOutput {
             text.append("\n这是「换一批」，以下是上一批的方案名和思路，这次要换成不同的方向：");
             for (var plan : previous) text.append("\n- ").append(plan.get("title")).append("：").append(plan.get("idea"));
         }
+        if (textFree) text.append("\n").append(TEXT_FREE_BRIEF);
         return text.toString();
     }
 

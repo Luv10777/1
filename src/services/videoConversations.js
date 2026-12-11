@@ -36,6 +36,7 @@ export function snapshotVideoForm(form) {
     referenceAudios: (form.referenceAudios || []).map(entry => ({ ...entry })),
     sceneKey: videoSceneKey(form.sceneKey),
     planId: form.planId ?? null,
+    screenText: form.screenText !== false,
   }
 }
 
@@ -52,5 +53,6 @@ export function videoFormFromWorkflow(workflow) {
     referenceAudios: (workflow.referenceAudios || []).map(entry),
     sceneKey: videoSceneKey(workflow.sceneKey),
     planId: workflow.planId ?? null,
+    screenText: workflow.screenText !== false,
   }
 }

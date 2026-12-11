@@ -27,6 +27,8 @@ const props = defineProps({
   // 工作台「场景」一栏选的场景；出方案时参考它，「换一批」由服务端沿用上一批的场景。
   scene: { type: String, default: FREE_SCENE },
   scenes: { type: Array, default: () => [] },
+  // 工作台的画面文字开关；关掉时出的剧本不安排字幕、标题等后期文字。
+  screenText: { type: Boolean, default: true },
 })
 // pick-scene：打开工作台的「选择创作场景」弹窗，选中后由工作台把场景传回来。
 const emit = defineEmits(['apply', 'scene', 'pick-scene'])
@@ -62,6 +64,7 @@ const showRecords = async () => {
           <button type="button" class="has-thumb" :class="{ active: videoSceneKey(scene) !== FREE_SCENE }" aria-haspopup="dialog" @click="emit('pick-scene')"><img v-if="videoSceneCover(currentScene.key)" :src="videoSceneCover(currentScene.key)" alt="">{{ currentScene.name }}</button>
           <button type="button" class="is-green" aria-haspopup="dialog" @click="emit('pick-scene')">{{ videoSceneKey(scene) === FREE_SCENE ? '选择场景' : '更换场景' }}</button>
         </div>
+        <p v-if="!screenText" class="ip-muted">已关闭画面文字：剧本不安排字幕和标题，价格、期限等信息改由台词、旁白和画面交代。</p>
         <div class="ip-styles" role="group" aria-label="风格，可不选">
           <span class="ip-context-label">风格</span>
           <button v-for="item in videoPlanStyles" :key="item" type="button" :aria-pressed="style === item" :class="{ active: style === item }" @click="pickStyle(item)">{{ item }}</button>

@@ -39,7 +39,7 @@ const openRightTab = async (tab) => {
   if (window.matchMedia('(max-width: 760px)').matches) canvas.value?.$el?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 }
 const {
-  prompt, format, duration, resolution, selectedModel, referenceImages, referenceVideos, referenceAudios, scenes, sceneKey,
+  prompt, format, duration, resolution, selectedModel, referenceImages, referenceVideos, referenceAudios, scenes, sceneKey, screenText, chooseScreenText,
   capabilities, fallbackCapabilities, conversations, activeConversationId, historyLoading, historyError, historyPage, historyHasMore,
   quoted, quoteError, quoteBusy, generationWallet, walletBalance, currentCapability, durationMax, availableResolutions, materialLimits, materialLimitLabel,
   activeConversation, workflow, isGenerating, notice, outputUrl, stageLabel, currentScene, historyRunning,
@@ -112,12 +112,14 @@ onBeforeUnmount(() => window.clearTimeout(morphTimer))
         </section>
 
         <section class="vs-settings">
-          <button type="button" class="vs-settings-toggle" :aria-expanded="settingsOpen" aria-controls="video-settings" @click="settingsOpen = !settingsOpen"><span>输出设置</span><small v-if="!format" class="vs-pick">请选择画面比例</small><small v-else>{{ currentCapability.label }} · {{ format }} · {{ duration }} 秒 · {{ resolution }}</small><ChevronRight :size="15" class="vs-chevron" :class="{ open: settingsOpen }" aria-hidden="true" /></button>
+          <button type="button" class="vs-settings-toggle" :aria-expanded="settingsOpen" aria-controls="video-settings" @click="settingsOpen = !settingsOpen"><span>输出设置</span><small v-if="!format" class="vs-pick">请选择画面比例</small><small v-else>{{ currentCapability.label }} · {{ format }} · {{ duration }} 秒 · {{ resolution }}<template v-if="!screenText"> · 无画面文字</template></small><ChevronRight :size="15" class="vs-chevron" :class="{ open: settingsOpen }" aria-hidden="true" /></button>
           <div v-show="settingsOpen" id="video-settings" class="vs-settings-body">
             <div class="vs-segmented vs-models" role="group" aria-label="视频模型"><button v-for="model in (capabilities.length ? capabilities : fallbackCapabilities)" :key="model.id" type="button" :aria-pressed="selectedModel === model.id" :class="{ active: selectedModel === model.id }" @click="selectModel(model.id)">{{ model.label }}<span v-if="videoModelBadge(model.id)" class="vs-model-badge">{{ videoModelBadge(model.id) }}</span></button></div>
             <label class="vs-setting-row"><span>画面比例</span><AppSelect v-model="format" class="vs-row-select" :class="{ 'vs-needs-pick': !format }" aria-label="选择画面比例"><option value="" disabled>请选择</option><option v-for="option in ratioOptions" :key="option.value" :value="option.value">{{ option.label }}</option></AppSelect></label>
             <div class="vs-setting-row vs-duration"><label for="video-duration">视频时长</label><strong>{{ duration }} 秒</strong><input id="video-duration" v-model.number="duration" class="vs-range" type="range" min="5" :max="durationMax" step="1"></div>
             <div class="vs-setting-row"><span>分辨率</span><div class="vs-segmented" role="group" aria-label="分辨率"><button v-for="item in availableResolutions" :key="item" type="button" :aria-pressed="resolution === item" :class="{ active: resolution === item }" @click="resolution = item">{{ item }}</button></div></div>
+            <div class="vs-setting-row"><span>画面文字</span><div class="vs-segmented" role="group" aria-label="画面文字"><button type="button" :aria-pressed="screenText" :class="{ active: screenText }" @click="chooseScreenText(true)">按需出现</button><button type="button" :aria-pressed="!screenText" :class="{ active: !screenText }" @click="chooseScreenText(false)">不要文字</button></div></div>
+            <small v-if="!screenText" class="vs-setting-note">成片不加字幕、标题和贴纸，台词只用声音表达；商品包装和招牌上原有的字照常保留。</small>
             <small class="vs-setting-note">{{ currentCapability.label }} 可用素材：{{ materialLimitLabel }}</small>
           </div>
         </section>
@@ -173,6 +175,7 @@ onBeforeUnmount(() => window.clearTimeout(morphTimer))
         :locked="isGenerating || Boolean(activeConversation?.loading)"
         :scene="sceneKey"
         :scenes="scenes"
+        :screen-text="screenText"
         @apply="applyPlan"
         @scene="key => { sceneKey = key }"
         @pick-scene="scenePicker?.open()"

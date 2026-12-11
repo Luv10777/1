@@ -930,7 +930,8 @@ public class VideoWorkflowService {
                 request.videoReferences(), request.referenceAudioAssetIds(),
                 request.videoReferences().stream().map(this::referenceView).toList(),
                 request.referenceAudioAssetIds().stream().map(this::referenceView).toList(),
-                VideoScenes.normalize(request.sceneKey()), request.planId(), billing.generationWallet(workflow.getBillingReservationId()));
+                VideoScenes.normalize(request.sceneKey()), request.planId(), billing.generationWallet(workflow.getBillingReservationId()),
+                !request.textFree());
     }
 
     private VideoDtos.Reference referenceView(Long id) {

@@ -33,16 +33,22 @@ public final class VideoPlanDtos {
             @Min(5) @Max(30) Integer maxDurationSeconds,
             @Pattern(regexp = "auto|16:9|4:3|1:1|3:4|9:16|21:9") String ratio,
             @Size(max = 10000) String sourceBrief,
-            @Size(max = 1000) String clarificationAnswer) {
+            @Size(max = 1000) String clarificationAnswer,
+            // 画面文字：false 表示剧本不安排字幕、标题等后期文字，信息改由台词、旁白和画面交代；空值即允许。
+            Boolean screenText) {
+        public Create(String requestKey, List<Long> imageAssetIds, boolean referenceVideo, String style, String idea, Long previousPlanId, String sceneKey,
+                      Integer durationSeconds, Integer maxDurationSeconds, String ratio, String sourceBrief, String clarificationAnswer) {
+            this(requestKey, imageAssetIds, referenceVideo, style, idea, previousPlanId, sceneKey, durationSeconds, maxDurationSeconds, ratio, sourceBrief, clarificationAnswer, null);
+        }
         public Create(String requestKey, List<Long> imageAssetIds, boolean referenceVideo, String style, String idea, Long previousPlanId, String sceneKey,
                       Integer durationSeconds, Integer maxDurationSeconds, String ratio, String sourceBrief) {
             this(requestKey, imageAssetIds, referenceVideo, style, idea, previousPlanId, sceneKey, durationSeconds, maxDurationSeconds, ratio, sourceBrief, null);
         }
         public Create(String requestKey, List<Long> imageAssetIds, boolean referenceVideo, String style, String idea, Long previousPlanId, String sceneKey) {
-            this(requestKey, imageAssetIds, referenceVideo, style, idea, previousPlanId, sceneKey, null, null, null, null, null);
+            this(requestKey, imageAssetIds, referenceVideo, style, idea, previousPlanId, sceneKey, null, null, null, null);
         }
         public Create(String requestKey, List<Long> imageAssetIds, boolean referenceVideo, String style, String idea, Long previousPlanId) {
-            this(requestKey, imageAssetIds, referenceVideo, style, idea, previousPlanId, null, null, null, null, null, null);
+            this(requestKey, imageAssetIds, referenceVideo, style, idea, previousPlanId, null, null, null, null, null);
         }
     }
 

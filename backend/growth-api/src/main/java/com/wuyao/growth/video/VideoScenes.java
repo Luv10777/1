@@ -4,6 +4,7 @@ import lombok.extern.slf4j.Slf4j;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.regex.Pattern;
 
 /**
  * 创作场景。一期内置在代码里（和图片侧 PosterStyles 同一做法），设计见 docs/video-scenes.md。
@@ -65,10 +66,35 @@ public final class VideoScenes {
         return guided(key).map(Scene::key).orElse(null);
     }
 
+    /**
+     * 关掉画面文字时交给视频模型的要求，放在提示词最前面。
+     * 只正面描述想要的干净画面，不写「不要字幕」：视频模型对否定句理解很弱，提到这个词反而容易把画面往那边带。
+     */
+    public static final String TEXT_FREE_RULE = "【画面要求】全片只呈现拍摄画面本身，不叠加任何后期文字、标题、标语、价格贴纸或花字；"
+            + "人物说话时画面下方保持干净，台词和旁白只通过声音表达。商品包装、招牌上原本就有的文字照原样保留。";
+    /** 方案（剧本）里「字幕：…」这一段，关掉画面文字时从提示词里去掉。 */
+    private static final Pattern CAPTION_SEGMENT = Pattern.compile("[；;]?[ \\t]*字幕[:：][^；;\\n]*");
+
     /** 方案模型看到的场景说明；没有场景时返回空。 */
     public static Optional<String> planBrief(String key) {
-        return guided(key).map(s -> "创作场景：" + s.name() + "（商家选的场景也属于商家的需求）。这类视频常见的分镜思路：" + s.guide()
+        return planBrief(key, false);
+    }
+
+    public static Optional<String> planBrief(String key, boolean textFree) {
+        return guided(key).map(s -> "创作场景：" + s.name() + "（商家选的场景也属于商家的需求）。这类视频常见的分镜思路：" + guide(s, textFree)
                 + "\n这只是参考：商家的一句话需求和素材优先，三个方案都要贴合这个场景，但不必套同一个结构。");
+    }
+
+    /** 关掉画面文字时，场景参考里靠字幕交代的信息改由台词或旁白说出来。 */
+    static String guide(Scene scene, boolean textFree) {
+        if (!textFree) return scene.guide();
+        return scene.guide().replace("台词或字幕", "台词或旁白").replace("台词、字幕和画面", "台词、旁白和画面")
+                .replace("品牌名和简洁口号", "旁白念出的品牌名和简洁口号");
+    }
+
+    /** 去掉提示词里「字幕：…」分段；只在商家关掉画面文字时调用。 */
+    static String withoutCaptions(String prompt) {
+        return CAPTION_SEGMENT.matcher(prompt).replaceAll("");
     }
 
     /**
@@ -76,15 +102,17 @@ public final class VideoScenes {
      * 自由创作、未知场景、或提示词来自已采纳的方案（方案已经参考过场景）时原样返回。
      */
     public static String providerPrompt(VideoDtos.Create request) {
-        String prompt = request.prompt();
+        boolean textFree = request.textFree();
+        String prompt = textFree ? withoutCaptions(request.prompt()) : request.prompt();
         if (!request.referenceImageAssetIds().isEmpty() || !request.videoReferences().isEmpty() || !request.referenceAudioAssetIds().isEmpty()) {
             prompt = "参考素材按上传顺序对应 @图片1、@图片2……、@视频1……、@音频1……。严格按照文字中对每个 @素材 的身份和用途使用，人物身份不得混淆。\n" + prompt;
         }
+        if (textFree) prompt = TEXT_FREE_RULE + "\n" + prompt;
         final String promptText = prompt;
         if (request.planId() != null) return promptText;
         return guided(request.sceneKey()).map(s -> promptText.isBlank()
-                ? "【创作场景：" + s.name() + "】请按参考素材来拍，这类视频常见的分镜思路：" + s.guide()
+                ? "【创作场景：" + s.name() + "】请按参考素材来拍，这类视频常见的分镜思路：" + guide(s, textFree)
                 : promptText + "\n\n【创作场景：" + s.name() + "】以下是这类视频常见的分镜思路，只用来补充上面没写到的部分；"
-                        + "和上面的描述冲突时，一律以上面的描述为准：" + s.guide()).orElse(promptText);
+                        + "和上面的描述冲突时，一律以上面的描述为准：" + guide(s, textFree)).orElse(promptText);
     }
 }

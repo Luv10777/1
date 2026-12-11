@@ -3,13 +3,14 @@ import { refreshBilling, requireAccount } from '../stores/billing'
 import { isVideoPlanDone, videoPlanApi, videoPlanForm, videoPlanLetters, videoPlanRecordImages, videoPlanRequestedSeconds, videoPlanStyles } from '../services/videoPlans'
 import { videoHistoryTime } from '../services/videoConversations'
 import { FREE_SCENE, findVideoScene, videoSceneKey, videoSceneName } from '../services/videoScenes'
+import { videoScreenTextFields, videoScreenTextLabel } from '../services/videoScreenText'
 import { auth } from '../stores/auth'
 import { useGenerationWallet } from './useGenerationWallet'
 
 /**
  * 视频「帮我出方案」：按参考素材、风格、场景和一句话出 3 个版本，「用这个」通过 emit('apply') 填进视频表单。
  * 出过的方案存在服务端，「灵感记录」里可以再看、再用。进阶版的视频方案面板和新手版对话页共用。
- * props：images、video、upload、maxDuration、duration、ratio、brief、ratios、locked、scene、scenes（同 VideoPlanPanel）。
+ * props：images、video、upload、maxDuration、duration、ratio、brief、ratios、locked、scene、scenes、screenText（同 VideoPlanPanel）。
  * emit：'apply'(form, letter, images, planId)、'scene'(sceneKey)。
  */
 export function useVideoPlan(props, emit) {
@@ -54,7 +55,7 @@ export function useVideoPlan(props, emit) {
   const resultSceneName = computed(() => videoSceneName(props.scenes, result.value?.sceneKey))
   // 结果页标题用：这批方案当初的一句话、风格、参考图张数和时间。
   const resultInfo = ref(null)
-  const resultMeta = computed(() => [resultSceneName.value, resultInfo.value?.style,
+  const resultMeta = computed(() => [resultSceneName.value, resultInfo.value?.style, videoScreenTextLabel(result.value?.plans?.[0]?.screenText),
     resultInfo.value?.imageCount ? `${resultInfo.value.imageCount} 张参考图` : '',
     resultInfo.value?.createdAt ? videoHistoryTime(resultInfo.value.createdAt) : ''].filter(Boolean).join(' · '))
 
@@ -140,7 +141,8 @@ export function useVideoPlan(props, emit) {
         durationSeconds: seconds, maxDurationSeconds: props.maxDuration, ratio: props.ratio || 'auto',
         sourceBrief: clarification.value?.sourceBrief || props.brief.trim(),
         ...(answer.value.trim() && { clarificationAnswer: answer.value.trim() }),
-        ...(videoSceneKey(props.scene) !== FREE_SCENE && { sceneKey: props.scene }) }
+        ...(videoSceneKey(props.scene) !== FREE_SCENE && { sceneKey: props.scene }),
+        ...videoScreenTextFields(props) }
       // 网络中断后重试同一份请求沿用原编号，不会重复预占烟火。
       const payer = wallet.value
       if (JSON.stringify({ ...body, payer }) !== signature) { requestKey = `video-plan-${crypto.randomUUID()}`; signature = JSON.stringify({ ...body, payer }) }

@@ -6,7 +6,12 @@ const plan = { prompt: ' 如图1中的香水瓶，9:16 竖屏 12 秒 ', negative
 
 test('using a historical plan fills its script without appending generic negative instructions', () => {
   assert.deepEqual(videoPlanForm(plan, { maxDuration: 15, ratios: ['9:16'] }),
-    { prompt: '如图1中的香水瓶，9:16 竖屏 12 秒', format: '9:16', duration: 12, shortened: false })
+    { prompt: '如图1中的香水瓶，9:16 竖屏 12 秒', format: '9:16', duration: 12, shortened: false, textFree: false })
+})
+
+test('a plan written without screen text asks the workbench to keep screen text off', () => {
+  assert.equal(videoPlanForm({ ...plan, screenText: false }, { maxDuration: 15 }).textFree, true)
+  assert.equal(videoPlanForm(plan, { maxDuration: 15 }).textFree, false)
 })
 
 test('a reviewed script uses its compiled instructions without duplicating the original brief', () => {

@@ -30,6 +30,15 @@ class VideoPlanScriptTest {
         return new LinkedHashMap<>(Map.of("plans", plans, "reviews", reviews));
     }
     static Map<String, Object> brief() { return VideoPlanScript.concept(concept(false), 0, false); }
+    @Test void textFreeScriptsDropEveryCaptionAndMarkThePlan() {
+        var result = VideoPlanScript.compile(reviewed(), brief(), 0, 20, 30, "9:16", true);
+        for (var plan : result) {
+            assertThat(plan.get("prompt").toString()).doesNotContain("字幕", "第1秒出现").contains("顾客：还有活动？");
+            assertThat(plan).containsEntry("screenText", false);
+            assertThat((List<?>) plan.get("shots")).allSatisfy(shot -> assertThat(((Map<?, ?>) shot).get("caption")).isEqualTo(""));
+        }
+        assertThat(VideoPlanScript.compile(reviewed(), brief(), 0, 20, 30, "9:16").getFirst()).doesNotContainKey("screenText");
+    }
     @Test void missingSellingPointAsksBeforeDraftingAndAnAnsweredRequestCannotAskAgain() {
         assertThat(VideoPlanScript.concept(concept(true), 0, false).get("question")).isEqualTo("有哪些充值档位和对应赠送权益？");
         var answered = new LinkedHashMap<>(concept(false)); answered.put("question", "还想问一个问题");
